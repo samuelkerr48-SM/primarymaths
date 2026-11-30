@@ -290,6 +290,8 @@ body.haslogo .brand small,body.hasname .brand small{display:none}
   // 20.12: the number fact fluency resources (the fourth tab)
   const FLU_NAME = 'VLP Number Fact Fluency - resources.zip', FX = /^VLP Number Fact Fluency - resources(?: ?\(\d+\))?\.zip$/i;
   let FLU = null, FLUHAS = false;
+  // 20.16 (Secondary 20.15): the fluency tab is always in Primary; in Secondary a teacher turns it on (Settings › Tabs)
+  const FLUON = () => { if (BAND === 'Primary') return true; try { return JSON.parse(localStorage.getItem('vlp.flu.on') || 'false') === true; } catch (e) { return false; } };
   async function readFlu(blob) {
     if (!window.JSZip) throw new Error('The zip reader didn\'t load. Reload the page.');
     let z; try { z = await JSZip.loadAsync(blob); } catch (e) { throw new Error(FLU_NAME + ' couldn\'t be opened. Get a fresh copy.'); }
@@ -396,11 +398,11 @@ body.haslogo .brand small,body.hasname .brand small{display:none}
         <tr><td>${esc(DATA_NAME)} <span class="vr-muted">(needed)</span></td><td>${DATA ? '<span class="vr-chip ok">✓ Added</span>' + (DATA.made ? '<span class="vr-muted">made ' + esc(DATA.made) + '</span>' : '') : '<span class="vr-chip no">Not added</span>'}</td></tr>
         <tr><td>Retrieval slides (Daily Review)</td><td>${chips(Object.keys(RET).sort(byLv))}</td></tr>
         <tr><td>Lesson slides (planner downloads)</td><td>${chips(lessonLevels())}</td></tr>
-        ${BAND === 'Primary' ? `<tr><td>Number fact fluency › ${esc(FLU_NAME)}</td><td>${FLUHAS ? '<span class="vr-chip ok">✓ Added</span>' : '<span class="vr-chip no">Not added</span>'}</td></tr>` : ''}
+        ${FLUON() ? `<tr><td>Number fact fluency › ${esc(FLU_NAME)}</td><td>${FLUHAS ? '<span class="vr-chip ok">✓ Added</span>' : '<span class="vr-chip no">Not added</span>'}</td></tr>` : ''}
         <tr><td>VLP Maths edits - School.json <span class="vr-muted">(if your school has one)</span></td><td>${schoolChip()}</td></tr>
       </tbody></table>
       <div class="vr-row"><button type="button" class="vr-btn pri" data-vr="open"${DATA ? '' : ' disabled'}>Open the tools</button></div>
-      <p class="vr-muted">Only the data file is needed to start. Add slides for the levels you teach${BAND === 'Primary' ? ', and the number fact fluency resources for the fourth tab,' : ''} now or later in <b>Settings › VLP files</b>.</p>
+      <p class="vr-muted">Only the data file is needed to start. Add slides for the levels you teach${FLUON() ? ', and the number fact fluency resources for the fourth tab,' : ''} now or later in <b>Settings › VLP files</b>.</p>
       <p class="vr-muted">Used the VLP Maths Tools HTML file before? Your year overviews and Quadrant Check results stay with that file. In it choose <b>Back up</b>, then here <b>Back up › Restore</b>, once.</p></div>`;
     const dz = $('vrDrop');
     dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
@@ -465,7 +467,7 @@ body.haslogo .brand small,body.hasname .brand small{display:none}
       ${ALL.map(l => { const a = ls.includes(l), b = rs.includes(l); return `<tr><td><b>${lvName(l)}</b></td><td class="${a ? 'vf-ok' : 'vf-no'}">${a ? '✓' : 'Not added'}</td><td class="${b ? 'vf-ok' : 'vf-no'}">${b ? '✓' : 'Not added'}</td><td>${a || b ? `<button type="button" class="btn ghost" data-vfrm="${l}" style="padding:4px 10px" aria-label="Remove ${lvName(l)}'s slides">Remove</button>` : ''}</td></tr>`; }).join('')}
       </tbody></table>
       <div class="vf-data"><span><b>VLP Maths data</b>${DATA && DATA.made ? ' · made ' + esc(DATA.made) : ''}</span><span class="ver">To replace it, add the newer file.</span></div>
-      ${BAND !== 'Primary' ? '' : `<div class="vf-data"><span><b>Number fact fluency resources</b> ${FLUHAS ? '· added' + (FLU && FLU.about && FLU.about.made ? ' · made ' + esc(FLU.about.made) : '') : '<span class="ver">· not added (VLP Resources › Number fact fluency)</span>'}</span><span class="ver">For the Number fact fluency tab.</span></div>`}
+      ${!FLUON() ? '' : `<div class="vf-data"><span><b>Number fact fluency resources</b> ${FLUHAS ? '· added' + (FLU && FLU.about && FLU.about.made ? ' · made ' + esc(FLU.about.made) : '') : '<span class="ver">· not added (VLP Resources › Number fact fluency)</span>'}</span><span class="ver">For the Number fact fluency tab.</span></div>`}
       <div class="vf-data" style="border-color:#CFC7EE;background:#F7F5FD"><span><b>School edits</b> ${(() => { const i = schoolInfo(); return i ? '· saved ' + esc(i.day) + (i.by ? ' by ' + esc(i.by) : '') + ' · ' + i.n + (i.n === 1 ? ' change' : ' changes') : '<span class="ver">· none yet</span>'; })()}</span><label class="btn" style="position:relative;display:inline-flex;align-items:center;border-color:#5B4BA8;color:#5B4BA8">Refresh school edits…<input type="file" id="vfSchool" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
       ${window.VLPFOLDER ? VLPFOLDER.row() : ''}
       <p class="ver">${esc(used)}</p>`;
@@ -480,6 +482,7 @@ body.haslogo .brand small,body.hasname .brand small{display:none}
       if (!DATA) return html; return html.replace(/@@VLPDATA:([\w.-]+)@@/g, (m, k) => (k in DATA.frames ? DATA.frames[k] : m));
     },
     fluOk: () => !!FLU,
+    fluOn: FLUON, redrawFiles: () => { try { mountSettings(); } catch (e) {} },
     async fluLoad() { if (FLU || !FLUHAS) return !!FLU; try { FLU = await readFlu(await kv('get', FLU_NAME)); } catch (e) { console.error(e); } return !!FLU; },
     async fluPack(key) { if (!FLU) await VLPRES.fluLoad(); const f = FLU && FLU.z.file('packs/' + key + '.zip'); if (!f) throw new Error('The number fact fluency resources file has no ' + key + ' (get a fresh copy).'); return await f.async('uint8array'); },
     has: lv => !!RET[lv],
@@ -739,7 +742,7 @@ body.haslogo .brand small,body.hasname .brand small{display:none}
     };
     await look(rd.d);
     try { await look(await rd.d.getDirectoryHandle('Retrieval slides')); } catch (e) {}
-    try { await look(await rd.d.getDirectoryHandle('Number fact fluency')); } catch (e) {}
+    if (!window.VLPRES || !VLPRES.fluOn || VLPRES.fluOn()) try { await look(await rd.d.getDirectoryHandle('Number fact fluency')); } catch (e) {}   // Secondary: only with the tab turned on
     if (!files.length) return { same: true, path: rd.path };
     const made = window.VLPRES && VLPRES.made ? VLPRES.made() : '';
     const res = await VLPRES.add(files);
